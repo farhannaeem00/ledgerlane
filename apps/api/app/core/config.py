@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     log_level: str = "INFO"
     cors_origins: list[str] = ["http://localhost:3000"]
+    database_url: str = "postgresql+psycopg://ledgerlane:farhan007@localhost:5433/ledgerlane"
 
     @property
     def is_production(self) -> bool:

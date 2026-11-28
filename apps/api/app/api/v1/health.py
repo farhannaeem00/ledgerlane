@@ -1,4 +1,5 @@
 import logging
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
@@ -9,6 +10,8 @@ from app.db.session import get_db
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["health"])
+
+DbSession = Annotated[Session, Depends(get_db)]
 
 
 @router.get("/health")
@@ -23,7 +26,7 @@ def health() -> dict[str, str]:
 
 
 @router.get("/health/ready")
-def ready(db: Session = Depends(get_db)) -> dict[str, str]:
+def ready(db: DbSession) -> dict[str, str]:
     try:
         db.execute(text("SELECT 1"))
     except Exception as exc:

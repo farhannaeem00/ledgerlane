@@ -24,7 +24,9 @@ def _overdue_invoice(
     client: TestClient, headers: dict[str, str], number: str = "INV-1"
 ) -> dict[str, Any]:
     customer = client.post(
-        "/api/v1/customers", json={"name": "Northbeam Studio"}, headers=headers
+        "/api/v1/customers",
+        json={"name": "Northbeam Studio", "email": f"ap-{number.lower()}@northbeam.example"},
+        headers=headers,
     ).json()
     today = date.today()
     response = client.post(
@@ -51,9 +53,10 @@ def test_run_with_no_invoices_does_nothing(client: TestClient) -> None:
     assert body["newly_overdue"] == 0
     assert body["total_overdue"] == 0
     assert body["scored"] == 0
+    assert body["drafted"] == 0
 
 
-def test_run_flags_and_scores_overdue_invoices(client: TestClient) -> None:
+def test_run_flags_scores_and_drafts_overdue_invoices(client: TestClient) -> None:
     headers = _register(client)
     invoice = _overdue_invoice(client, headers)
 
@@ -63,6 +66,9 @@ def test_run_flags_and_scores_overdue_invoices(client: TestClient) -> None:
     assert body["newly_overdue"] == 1
     assert body["total_overdue"] == 1
     assert body["scored"] == 1
+    assert body["drafted"] == 1
+    assert body["ready_for_approval"] == 1
+    assert body["flagged"] == 0
 
     updated = client.get(f"/api/v1/invoices/{invoice['id']}", headers=headers).json()
     assert updated["status"] == "overdue"
@@ -75,8 +81,13 @@ def test_trace_lists_each_agent_step(client: TestClient) -> None:
     client.post("/api/v1/agents/run", headers=headers)
 
     trace = client.get("/api/v1/agents/runs", headers=headers).json()
-    assert trace["total"] == 2
-    assert {item["agent"] for item in trace["items"]} == {"monitor", "risk"}
+    assert trace["total"] == 4
+    assert {item["agent"] for item in trace["items"]} == {
+        "monitor",
+        "risk",
+        "writer",
+        "reviewer",
+    }
     risk = next(item for item in trace["items"] if item["agent"] == "risk")
     assert risk["output"]["score"] == 20
     assert "INV-1" in risk["summary"]
@@ -95,7 +106,7 @@ def test_trace_filters_by_agent_and_invoice(client: TestClient) -> None:
     one_invoice = client.get(
         f"/api/v1/agents/runs?invoice_id={invoice['id']}", headers=headers
     ).json()
-    assert one_invoice["total"] == 2
+    assert one_invoice["total"] == 4
     assert {item["invoice_id"] for item in one_invoice["items"]} == {invoice["id"]}
 
 
@@ -105,7 +116,7 @@ def test_trace_is_isolated_between_organizations(client: TestClient) -> None:
     _overdue_invoice(client, headers_a)
     client.post("/api/v1/agents/run", headers=headers_a)
 
-    assert client.get("/api/v1/agents/runs", headers=headers_a).json()["total"] == 2
+    assert client.get("/api/v1/agents/runs", headers=headers_a).json()["total"] == 4
     assert client.get("/api/v1/agents/runs", headers=headers_b).json()["total"] == 0
 
 

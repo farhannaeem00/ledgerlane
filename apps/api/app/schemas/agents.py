@@ -13,6 +13,9 @@ class PipelineResponse(BaseModel):
     newly_overdue: int
     total_overdue: int
     scored: int
+    drafted: int
+    ready_for_approval: int
+    flagged: int
     duration_ms: int
 
 

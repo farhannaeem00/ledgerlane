@@ -54,6 +54,46 @@ def review_draft(
     return issues
 
 
+def review_reminder(db: Session, organization_id: uuid.UUID, reminder: Reminder) -> list[str]:
+    """Review one reminder, log the result, and move it to the right status."""
+    invoice = reminder.invoice
+    issues = review_draft(
+        subject=reminder.subject,
+        body=reminder.body,
+        invoice_number=invoice.invoice_number,
+        amount_display=format_amount(invoice.amount_cents, invoice.currency),
+        recipient_email=invoice.customer.email,
+    )
+
+    if issues:
+        reminder.status = ReminderStatus.DRAFT
+        record_run(
+            db,
+            organization_id=organization_id,
+            agent=AgentName.REVIEWER,
+            invoice_id=invoice.id,
+            reminder_id=reminder.id,
+            status=AgentRunStatus.NEEDS_REVIEW,
+            summary=f"Flagged the reminder for {invoice.invoice_number}: " + "; ".join(issues),
+            output={"issues": issues},
+        )
+    else:
+        reminder.status = ReminderStatus.PENDING_APPROVAL
+        record_run(
+            db,
+            organization_id=organization_id,
+            agent=AgentName.REVIEWER,
+            invoice_id=invoice.id,
+            reminder_id=reminder.id,
+            summary=(
+                f"Checked the reminder for {invoice.invoice_number}: "
+                "passed tone, amount and policy checks"
+            ),
+            output={"issues": []},
+        )
+    return issues
+
+
 def run_reviewer(
     db: Session, organization_id: uuid.UUID, reminders: list[Reminder]
 ) -> ReviewResult:
@@ -62,42 +102,10 @@ def run_reviewer(
     flagged = 0
 
     for reminder in reminders:
-        invoice = reminder.invoice
-        issues = review_draft(
-            subject=reminder.subject,
-            body=reminder.body,
-            invoice_number=invoice.invoice_number,
-            amount_display=format_amount(invoice.amount_cents, invoice.currency),
-            recipient_email=invoice.customer.email,
-        )
-
-        if issues:
+        if review_reminder(db, organization_id, reminder):
             flagged += 1
-            record_run(
-                db,
-                organization_id=organization_id,
-                agent=AgentName.REVIEWER,
-                invoice_id=invoice.id,
-                reminder_id=reminder.id,
-                status=AgentRunStatus.NEEDS_REVIEW,
-                summary=f"Flagged the reminder for {invoice.invoice_number}: " + "; ".join(issues),
-                output={"issues": issues},
-            )
         else:
             passed += 1
-            reminder.status = ReminderStatus.PENDING_APPROVAL
-            record_run(
-                db,
-                organization_id=organization_id,
-                agent=AgentName.REVIEWER,
-                invoice_id=invoice.id,
-                reminder_id=reminder.id,
-                summary=(
-                    f"Checked the reminder for {invoice.invoice_number}: "
-                    "passed tone, amount and policy checks"
-                ),
-                output={"issues": []},
-            )
 
     db.flush()
     return ReviewResult(passed=passed, flagged=flagged)

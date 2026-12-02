@@ -5,6 +5,8 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.agents.drafting import DraftEngine
+from app.agents.llm_engine import build_draft_engine
 from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
@@ -53,3 +55,11 @@ def get_email_sender() -> EmailSender:
 
 
 EmailSenderDep = Annotated[EmailSender, Depends(get_email_sender)]
+
+
+def get_draft_engine() -> DraftEngine:
+    """The configured way of writing reminders. Tests replace this with a fake."""
+    return build_draft_engine(get_settings())
+
+
+DraftEngineDep = Annotated[DraftEngine, Depends(get_draft_engine)]

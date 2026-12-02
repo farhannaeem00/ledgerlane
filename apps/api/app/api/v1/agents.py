@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 
 from app.agents.delivery import run_delivery
 from app.agents.orchestrator import run_pipeline
-from app.api.deps import CurrentUser, DbSession, EmailSenderDep
+from app.api.deps import CurrentUser, DbSession, DraftEngineDep, EmailSenderDep
 from app.models.activity import AgentName, AgentRun
 from app.schemas.agents import AgentRunPage, AgentRunRead, PipelineResponse
 from app.schemas.approvals import DeliveryResponse
@@ -15,9 +15,9 @@ router = APIRouter(prefix="/agents", tags=["agents"])
 
 
 @router.post("/run", response_model=PipelineResponse)
-def run_agents(db: DbSession, user: CurrentUser) -> PipelineResponse:
+def run_agents(db: DbSession, user: CurrentUser, engine: DraftEngineDep) -> PipelineResponse:
     """Run the Monitor, Risk, Writer and Reviewer agents for the current organization."""
-    result = run_pipeline(db, user.organization_id)
+    result = run_pipeline(db, user.organization_id, engine=engine)
     return PipelineResponse.model_validate(result)
 
 

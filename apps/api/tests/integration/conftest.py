@@ -7,6 +7,8 @@ from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401  (registers every table)
+from app.agents.drafting import TemplateDraftEngine
+from app.api.deps import get_draft_engine
 from app.core.config import get_settings
 from app.db.session import Base, get_db
 from app.main import app
@@ -51,6 +53,8 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
+    # Tests always use the fixed templates, so they never call a real AI service.
+    app.dependency_overrides[get_draft_engine] = lambda: TemplateDraftEngine()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

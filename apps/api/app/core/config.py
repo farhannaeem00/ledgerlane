@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     smtp_use_tls: bool = True
 
+    # template = fixed email templates, openai_compatible = any OpenAI-style chat API
+    # (Groq, Gemini, a local Ollama server, and so on)
+    llm_provider: str = "template"
+    llm_base_url: str = ""
+    llm_api_key: SecretStr = SecretStr("")
+    llm_model: str = ""
+    llm_timeout_seconds: float = 30.0
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
@@ -45,6 +53,18 @@ class Settings(BaseSettings):
             raise ValueError("EMAIL_BACKEND must be console or smtp")
         if self.email_backend == "smtp" and not self.smtp_host:
             raise ValueError("SMTP_HOST is required when EMAIL_BACKEND is smtp")
+        return self
+
+    @model_validator(mode="after")
+    def check_llm_settings(self) -> Self:
+        if self.llm_provider not in ("template", "openai_compatible"):
+            raise ValueError("LLM_PROVIDER must be template or openai_compatible")
+        if self.llm_provider == "openai_compatible":
+            if not self.llm_base_url or not self.llm_model:
+                raise ValueError("LLM_BASE_URL and LLM_MODEL are required for openai_compatible")
+            is_local = self.llm_base_url.startswith(("http://localhost", "http://127.0.0.1"))
+            if not (self.llm_base_url.startswith("https://") or is_local):
+                raise ValueError("LLM_BASE_URL must use https unless it points to localhost")
         return self
 
 

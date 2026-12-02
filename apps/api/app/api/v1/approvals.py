@@ -4,12 +4,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.agents.delivery import DeliveryOutcome, send_reminder
+from app.api.deps import CurrentUser, DbSession, EmailSenderDep
 from app.models.activity import Reminder, ReminderStatus
 from app.schemas.approvals import (
     ApprovalEditResult,
     ApprovalPage,
     ApprovalRead,
+    ApprovalSendResult,
     ReminderEdit,
 )
 from app.services import approval_service as service
@@ -36,6 +38,23 @@ def _conflict(exc: ConflictError) -> HTTPException:
 def _edit_result(reminder: Reminder, issues: list[str]) -> ApprovalEditResult:
     read = ApprovalRead.from_reminder(reminder, _today())
     return ApprovalEditResult(**read.model_dump(), issues=issues)
+
+
+def _message(outcome: DeliveryOutcome, email: str | None) -> str:
+    if outcome == DeliveryOutcome.SENT:
+        return f"The reminder was sent to {email}"
+    if outcome == DeliveryOutcome.SKIPPED:
+        return "The invoice is no longer overdue, so nothing was sent"
+    return "The reminder could not be sent. You can retry it."
+
+
+def _send_result(reminder: Reminder, outcome: DeliveryOutcome) -> ApprovalSendResult:
+    read = ApprovalRead.from_reminder(reminder, _today())
+    return ApprovalSendResult(
+        **read.model_dump(),
+        outcome=outcome.value,
+        message=_message(outcome, read.customer_email),
+    )
 
 
 @router.get("", response_model=ApprovalPage)
@@ -105,3 +124,44 @@ def skip_approval(reminder_id: uuid.UUID, db: DbSession, user: CurrentUser) -> A
     except ConflictError as exc:
         raise _conflict(exc) from None
     return ApprovalRead.from_reminder(reminder, _today())
+
+
+@router.post("/{reminder_id}/send", response_model=ApprovalSendResult)
+def send_approval(
+    reminder_id: uuid.UUID, db: DbSession, user: CurrentUser, sender: EmailSenderDep
+) -> ApprovalSendResult:
+    """Send a reminder that has already been approved."""
+    reminder = _get_or_404(db, user, reminder_id)
+    try:
+        outcome = send_reminder(db, reminder, sender)
+    except ConflictError as exc:
+        raise _conflict(exc) from None
+    return _send_result(reminder, outcome)
+
+
+@router.post("/{reminder_id}/approve-and-send", response_model=ApprovalSendResult)
+def approve_and_send_approval(
+    reminder_id: uuid.UUID, db: DbSession, user: CurrentUser, sender: EmailSenderDep
+) -> ApprovalSendResult:
+    """Approve a draft and send it straight away."""
+    reminder = _get_or_404(db, user, reminder_id)
+    try:
+        service.approve_reminder(db, reminder, user.id)
+        outcome = send_reminder(db, reminder, sender)
+    except ConflictError as exc:
+        raise _conflict(exc) from None
+    return _send_result(reminder, outcome)
+
+
+@router.post("/{reminder_id}/retry", response_model=ApprovalSendResult)
+def retry_approval(
+    reminder_id: uuid.UUID, db: DbSession, user: CurrentUser, sender: EmailSenderDep
+) -> ApprovalSendResult:
+    """Try again to send a reminder that failed."""
+    reminder = _get_or_404(db, user, reminder_id)
+    try:
+        service.retry_reminder(db, reminder)
+        outcome = send_reminder(db, reminder, sender)
+    except ConflictError as exc:
+        raise _conflict(exc) from None
+    return _send_result(reminder, outcome)

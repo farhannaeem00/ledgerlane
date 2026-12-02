@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -55,6 +55,17 @@ class ApprovalRead(BaseModel):
 
 class ApprovalEditResult(ApprovalRead):
     issues: list[str]
+
+
+class ApprovalSendResult(ApprovalRead):
+    outcome: Literal["sent", "failed", "skipped"]
+    message: str
+
+
+class DeliveryResponse(BaseModel):
+    sent: int
+    failed: int
+    skipped: int
 
 
 class ApprovalPage(BaseModel):

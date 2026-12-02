@@ -100,3 +100,15 @@ def skip_reminder(db: Session, reminder: Reminder) -> Reminder:
     reminder.status = ReminderStatus.SKIPPED
     db.commit()
     return reminder
+
+
+def retry_reminder(db: Session, reminder: Reminder) -> Reminder:
+    """Put a failed reminder back in the sending queue. It was already approved once."""
+    if reminder.status != ReminderStatus.FAILED:
+        raise ConflictError("Only failed reminders can be retried")
+    if reminder.invoice.status not in (InvoiceStatus.OPEN, InvoiceStatus.OVERDUE):
+        raise ConflictError("This invoice is no longer overdue")
+
+    reminder.status = ReminderStatus.APPROVED
+    db.commit()
+    return reminder

@@ -5,9 +5,11 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.tenancy import User
+from app.services.email_sender import EmailSender, build_email_sender
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -43,3 +45,11 @@ def get_current_user(db: DbSession, credentials: BearerCredentials) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_email_sender() -> EmailSender:
+    """The configured email backend. Tests replace this with a fake."""
+    return build_email_sender(get_settings())
+
+
+EmailSenderDep = Annotated[EmailSender, Depends(get_email_sender)]

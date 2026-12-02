@@ -4,19 +4,30 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 
+from app.agents.delivery import run_delivery
 from app.agents.orchestrator import run_pipeline
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, EmailSenderDep
 from app.models.activity import AgentName, AgentRun
 from app.schemas.agents import AgentRunPage, AgentRunRead, PipelineResponse
+from app.schemas.approvals import DeliveryResponse
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
 @router.post("/run", response_model=PipelineResponse)
 def run_agents(db: DbSession, user: CurrentUser) -> PipelineResponse:
-    """Run the Monitor and Risk agents for the current organization."""
+    """Run the Monitor, Risk, Writer and Reviewer agents for the current organization."""
     result = run_pipeline(db, user.organization_id)
     return PipelineResponse.model_validate(result)
+
+
+@router.post("/deliver", response_model=DeliveryResponse)
+def deliver_approved(
+    db: DbSession, user: CurrentUser, sender: EmailSenderDep
+) -> DeliveryResponse:
+    """Send every reminder that has been approved."""
+    result = run_delivery(db, user.organization_id, sender)
+    return DeliveryResponse(sent=result.sent, failed=result.failed, skipped=result.skipped)
 
 
 @router.get("/runs", response_model=AgentRunPage)

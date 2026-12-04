@@ -21,6 +21,8 @@ PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "writer_syste
 MAX_SUBJECT_LENGTH = 150
 MAX_BODY_LENGTH = 3000
 MAX_NAME_LENGTH = 200
+# Reasoning models spend many tokens thinking before they answer, so leave plenty of room.
+DEFAULT_MAX_TOKENS = 2000
 FENCE_PATTERN = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
 
 
@@ -67,12 +69,14 @@ class LlmDraftEngine:
         api_key: str,
         model: str,
         timeout: float = 30.0,
+        max_tokens: int = DEFAULT_MAX_TOKENS,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._model = model
         self._timeout = timeout
+        self._max_tokens = max_tokens
         self._transport = transport
 
     def draft(self, context: DraftContext) -> Draft:
@@ -95,7 +99,7 @@ class LlmDraftEngine:
         request_body = {
             "model": self._model,
             "temperature": 0.3,
-            "max_tokens": 600,
+            "max_tokens": self._max_tokens,
             "messages": [
                 {"role": "system", "content": load_system_prompt()},
                 {"role": "user", "content": user_message},
@@ -108,13 +112,24 @@ class LlmDraftEngine:
                     f"{self._base_url}/chat/completions", headers=headers, json=request_body
                 )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+            choice = response.json()["choices"][0]
+            content = choice["message"]["content"]
+            finish_reason = choice.get("finish_reason")
+        except (
+            httpx.HTTPError,
+            ValueError,
+            KeyError,
+            IndexError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             # Log only the kind of error and the status. Never log the key or the response.
             status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
             logger.warning("AI request failed: %s (status %s)", type(exc).__name__, status)
             raise DraftGenerationError("The AI provider could not be reached") from None
 
+        if finish_reason == "length":
+            raise DraftGenerationError("The AI ran out of tokens before it finished its reply")
         if not isinstance(content, str):
             raise DraftGenerationError("The AI reply was empty")
         return _parse_draft(content)

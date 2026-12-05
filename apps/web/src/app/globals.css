@@ -1,26 +1,120 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #17171c;
+  --color-muted: #62626b;
+  --color-line: #e6e6e9;
+  --color-line-strong: #e1e1e6;
+  --color-surface: #f7f7f8;
+  --color-hover: #eeeef0;
+  --color-active: #e7e7eb;
+  --color-accent: #2a5bd7;
+  --color-accent-hover: #2250c0;
+  --color-accent-soft: #e8eefc;
+  --color-success: #16794c;
+  --color-success-soft: #e7f6ee;
+  --color-warning: #8a5200;
+  --color-warning-soft: #fdf3dc;
+  --color-danger: #b42a2a;
+  --color-danger-soft: #fce9e9;
+  --radius-control: 6px;
+  --radius-panel: 10px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff;
+    color: var(--color-ink);
+    font-size: 13px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn {
+    display: inline-flex;
+    height: 2rem;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--color-line-strong);
+    background: #ffffff;
+    padding: 0 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: var(--color-surface);
+  }
+
+  .btn-primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    background: var(--color-accent-hover);
+  }
+
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: #ffffff;
+  }
+
+  .badge {
+    display: inline-flex;
+    height: 1.25rem;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0 0.5rem;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .badge-success {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  .badge-warning {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+
+  .badge-danger {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+
+  .badge-accent {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

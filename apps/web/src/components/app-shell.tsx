@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { apiFetch, signOut, type CurrentUser } from "@/lib/api";
 
 type IconName = "overview" | "invoices" | "approvals" | "activity" | "menu";
 
@@ -59,10 +60,39 @@ function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const current = NAV.find((item) => isActive(pathname, item.href));
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<CurrentUser>("/auth/me")
+      .then((me) => {
+        if (!cancelled) setUser(me);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleSignOut() {
+    await signOut();
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <div className="flex min-h-screen bg-white">
@@ -119,6 +149,32 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
+
+        <div className="mt-auto border-t border-line pt-3">
+          {user ? (
+            <div className="flex items-center gap-2 px-1">
+              <span
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent"
+                aria-hidden="true"
+              >
+                {initials(user.full_name)}
+              </span>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate font-semibold">{user.full_name}</p>
+                <p className="truncate text-xs text-muted">{user.email}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="h-7 animate-pulse rounded-control bg-hover" />
+          )}
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="btn mt-2 w-full justify-center"
+          >
+            Sign out
+          </button>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

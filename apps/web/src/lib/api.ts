@@ -46,7 +46,7 @@ export async function apiFetch<T>(
   }
 
   if (response.status === 401) {
-    if (typeof window !== "undefined") window.location.assign("/login");
+      if (typeof window !== "undefined") window.location.href = "/login";
     throw new ApiError(401, "Please sign in again");
   }
 

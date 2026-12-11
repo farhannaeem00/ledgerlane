@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -109,6 +109,7 @@ def list_invoices(
     status: InvoiceStatus | None,
     customer_id: uuid.UUID | None,
     overdue: bool,
+    search: str | None,
     limit: int,
     offset: int,
 ) -> tuple[list[Invoice], int]:
@@ -122,6 +123,12 @@ def list_invoices(
         base = base.where(
             Invoice.status.in_([InvoiceStatus.OPEN, InvoiceStatus.OVERDUE]),
             Invoice.due_date < today,
+        )
+    if search and search.strip():
+        term = search.strip()
+        base = base.join(Customer, Customer.id == Invoice.customer_id).where(
+            Invoice.invoice_number.icontains(term, autoescape=True)
+            | Customer.name.icontains(term, autoescape=True)
         )
 
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
@@ -144,18 +151,3 @@ def mark_invoice_paid(db: Session, invoice: Invoice) -> Invoice:
         invoice.paid_at = datetime.now(UTC)
         db.commit()
     return invoice
-
-
-__all__ = [
-    "ConflictError",
-    "NotFoundError",
-    "create_customer",
-    "create_invoice",
-    "date",
-    "get_customer",
-    "get_invoice",
-    "list_customers",
-    "list_invoices",
-    "mark_invoice_paid",
-    "update_customer",
-]

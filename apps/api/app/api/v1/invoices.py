@@ -25,6 +25,7 @@ def list_invoices(
     status_filter: Annotated[InvoiceStatus | None, Query(alias="status")] = None,
     customer_id: uuid.UUID | None = None,
     overdue: bool = False,
+    search: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> InvoicePage:
@@ -34,6 +35,7 @@ def list_invoices(
         status=status_filter,
         customer_id=customer_id,
         overdue=overdue,
+        search=search,
         limit=limit,
         offset=offset,
     )

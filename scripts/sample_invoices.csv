@@ -2,6 +2,5 @@ customer_name,customer_email,invoice_number,amount,currency,issue_date,due_date
 Solstice Bakery,pay@solsticebakery.example,INV-2001,1250.00,USD,2026-10-01,2026-11-01
 Solstice Bakery,pay@solsticebakery.example,INV-2002,860.50,USD,2026-11-05,2026-12-05
 Redwood Cycles,books@redwoodcycles.example,INV-2003,3400.00,USD,2026-09-15,2026-10-15
-Tidewater Legal Supplies,ap@tidewater.example,legal,USD,2026-10-20,2026-11-20
-Marlow Print Co,accounts@marlowprint.example,INV-2005,745.00,USD,2026-11-10,2026-12-24
 Tidewater Legal Supplies,ap@tidewater.example,INV-2004,legal,USD,2026-10-20,2026-11-20
+Marlow Print Co,accounts@marlowprint.example,INV-2005,745.00,USD,2026-11-10,2026-12-24

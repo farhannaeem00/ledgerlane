@@ -26,15 +26,44 @@ services:
       context: ./apps/api
     container_name: ledgerlane-api
     restart: unless-stopped
+    # Bring the database up to date, then start the server.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     environment:
-      ENVIRONMENT: development
-      LOG_LEVEL: INFO
-      CORS_ORIGINS: '["http://localhost:3000"]'
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the .env file}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-ledgerlane}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-ledgerlane}
+      CORS_ORIGINS: '["http://localhost:3000"]'
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-console}
+      EMAIL_FROM: '${EMAIL_FROM:-Ledgerlane <no-reply@ledgerlane.local>}'
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-template}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+    networks:
+      - ledgerlane-net
+
+  web:
+    build:
+      context: ./apps/web
+    container_name: ledgerlane-web
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
         condition: service_healthy
     networks:
       - ledgerlane-net
